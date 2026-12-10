@@ -41,7 +41,7 @@ Currently, the following encoding tokens are supported, using the first acceptab
 2. `br`
 3. `gzip`
 4. `deflate`
-5. `*` (no preference — `@fastify/compress` will use `gzip`)
+5. `*` (no preference — `@fastify/compress` will use `gzip`, unless the header lists `gzip` itself, e.g. `gzip;q=0, *`, in which case `*` matches the other encodings)
 6. `identity` (no compression)
 
 If an unsupported encoding is received or the `'accept-encoding'` header is missing, the payload will not be compressed.
