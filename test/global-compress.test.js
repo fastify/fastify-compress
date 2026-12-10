@@ -2757,6 +2757,115 @@ describe('`Accept-Encoding` request header values :', async () => {
     t.assert.equal(payload.toString('utf-8'), file)
   })
 
+  for (const header of ['gzip;q=0, *', 'x-gzip;q=0, *', 'gzip ; q=0, *', 'deflate,\tgzip;q=0, *', 'gzip, *', '*, gzip']) {
+    test(`should resolve \`*\` to the encodings that are not listed when \`gzip\` is listed (\`${header}\`)`, async (t) => {
+      t.plan(3)
+
+      const fastify = Fastify()
+      await fastify.register(compressPlugin, { threshold: 0 })
+
+      const json = { hello: 'world' }
+      fastify.get('/', (_request, reply) => {
+        reply.send(json)
+      })
+
+      const response = await fastify.inject({
+        url: '/',
+        method: 'GET',
+        headers: {
+          'accept-encoding': header
+        }
+      })
+      // `*` matches the first supported encoding that is not listed
+      const hasZstd = typeof zlib.createZstdCompress === 'function'
+      const payload = hasZstd
+        ? zlib.zstdDecompressSync(response.rawPayload)
+        : zlib.brotliDecompressSync(response.rawPayload)
+      t.assert.equal(response.headers.vary, 'accept-encoding')
+      t.assert.equal(response.headers['content-encoding'], hasZstd ? 'zstd' : 'br')
+      t.assert.equal(payload.toString('utf-8'), JSON.stringify(json))
+    })
+  }
+
+  test('should not use an encoding listed as not acceptable for `*`', async (t) => {
+    t.plan(2)
+
+    const fastify = Fastify()
+    await fastify.register(compressPlugin, { threshold: 0 })
+
+    const json = { hello: 'world' }
+    fastify.get('/', (_request, reply) => {
+      reply.send(json)
+    })
+
+    const response = await fastify.inject({
+      url: '/',
+      method: 'GET',
+      headers: {
+        'accept-encoding': 'br;q=0, gzip;q=0, deflate;q=0, *'
+      }
+    })
+    if (typeof zlib.createZstdCompress === 'function') {
+      t.assert.equal(response.headers['content-encoding'], 'zstd')
+      t.assert.equal(zlib.zstdDecompressSync(response.rawPayload).toString('utf-8'), JSON.stringify(json))
+    } else {
+      t.assert.equal(response.headers['content-encoding'], undefined)
+      t.assert.equal(response.payload, JSON.stringify(json))
+    }
+  })
+
+  test('should use the next supported encoding for `*` when `gzip` is not acceptable', async (t) => {
+    t.plan(3)
+
+    const fastify = Fastify()
+    await fastify.register(compressPlugin, { global: true, encodings: ['gzip', 'deflate'] })
+
+    fastify.get('/', (_request, reply) => {
+      reply
+        .type('text/plain')
+        .compress(createReadStream('./package.json'))
+    })
+
+    const response = await fastify.inject({
+      url: '/',
+      method: 'GET',
+      headers: {
+        'accept-encoding': 'gzip;q=0, *'
+      }
+    })
+    const file = readFileSync('./package.json', 'utf8')
+    const payload = zlib.inflateSync(response.rawPayload)
+    t.assert.equal(response.headers.vary, 'accept-encoding')
+    t.assert.equal(response.headers['content-encoding'], 'deflate')
+    t.assert.equal(payload.toString('utf-8'), file)
+  })
+
+  for (const header of ['br;q=0, *', 'pack200-gzip, *', 'gzip2, *', 'xgzip, *']) {
+    test(`should still use \`gzip\` for \`*\` when \`gzip\` is not listed (\`${header}\`)`, async (t) => {
+      t.plan(3)
+
+      const fastify = Fastify()
+      await fastify.register(compressPlugin, { threshold: 0 })
+
+      const json = { hello: 'world' }
+      fastify.get('/', (_request, reply) => {
+        reply.send(json)
+      })
+
+      const response = await fastify.inject({
+        url: '/',
+        method: 'GET',
+        headers: {
+          'accept-encoding': header
+        }
+      })
+      const payload = zlib.gunzipSync(response.rawPayload)
+      t.assert.equal(response.headers.vary, 'accept-encoding')
+      t.assert.equal(response.headers['content-encoding'], 'gzip')
+      t.assert.equal(payload.toString('utf-8'), JSON.stringify(json))
+    })
+  }
+
   test('should support quality syntax', async (t) => {
     t.plan(3)
 

@@ -693,16 +693,23 @@ function onDecompressError (request, params, encoding, error) {
   Object.assign(error, errorPayload)
 }
 
-const gzipAlias = /\*|x-gzip/gu
+const gzipAlias = /x-gzip/gu
+const noPreference = /\*/gu
+const gzipListed = /(?:^|,)[ \t]*gzip[ \t]*(?:[;,]|$)/u
 
 function getEncodingHeader (encodings, request) {
   let header = request.headers['accept-encoding']
   if (header != null) {
     header = header.toLowerCase()
-      // consider the no-preference token as gzip for downstream compat
-      // and x-gzip as an alias of gzip
+      // consider x-gzip as an alias of gzip
       // ref.: [HTTP/1.1 RFC 7230 section 4.2.3](https://datatracker.ietf.org/doc/html/rfc7230#section-4.2.3)
       .replace(gzipAlias, 'gzip')
+    // consider the no-preference token as gzip for downstream compat, unless gzip is listed:
+    // `*` then matches the encodings that are not listed
+    // ref.: [HTTP Semantics RFC 9110 section 12.5.3](https://www.rfc-editor.org/rfc/rfc9110#section-12.5.3)
+    if (!gzipListed.test(header)) {
+      header = header.replace(noPreference, 'gzip')
+    }
     return encodingNegotiator.negotiate(header, encodings)
   } else {
     return undefined
