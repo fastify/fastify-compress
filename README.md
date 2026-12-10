@@ -352,7 +352,7 @@ fastify.get('/file', (req, reply) =>
 ```
 
 ### Customize encoding priority
-By default, `@fastify/compress` prioritizes compression as described [here](#usage). Change this by passing an array of compression tokens to the `encodings` option:
+By default, `@fastify/compress` prioritizes compression as described [here](#usage---compress-replies). Change this by passing an array of compression tokens to the `encodings` option:
 
 ```js
 await fastify.register(
@@ -468,7 +468,7 @@ fastify.get('/custom-route', {
 
 ### requestEncodings
 
-By default, `@fastify/compress` accepts all encodings specified [here](#usage). Change this by passing an array of compression tokens to the `requestEncodings` option:
+By default, `@fastify/compress` accepts all encodings specified [here](#usage---decompress-request-payloads). Change this by passing an array of compression tokens to the `requestEncodings` option:
 
 ```js
 await fastify.register(
