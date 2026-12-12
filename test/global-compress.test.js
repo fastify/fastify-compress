@@ -4153,8 +4153,98 @@ describe('When compression is skipped but a supported encoding is negotiable and
 
     fastify.get('/', (_request, reply) => {
       reply
-        .header('Content-Type', 'application/octet-stream')
+        .header('Content-Type', 'image/png')
         .send('hello')
+    })
+
+    const response = await fastify.inject({
+      url: '/',
+      method: 'GET',
+      headers: {
+        'accept-encoding': 'gzip'
+      }
+    })
+    t.assert.equal(response.statusCode, 200)
+    t.assert.equal(response.payload, 'hello')
+  })
+
+  test('it should not call `onUnsupportedEncoding()` on a partial content response', async (t) => {
+    t.plan(2)
+
+    const fastify = Fastify()
+    await fastify.register(compressPlugin, {
+      global: true,
+      onUnsupportedEncoding: (encoding, _request, reply) => {
+        reply.code(406)
+        return JSON.stringify({ hello: encoding })
+      }
+    })
+
+    fastify.get('/', (_request, reply) => {
+      reply
+        .code(206)
+        .header('Content-Type', 'text/plain')
+        .header('Content-Range', 'bytes 0-4/10')
+        .send('hello')
+    })
+
+    const response = await fastify.inject({
+      url: '/',
+      method: 'GET',
+      headers: {
+        'accept-encoding': 'gzip'
+      }
+    })
+    t.assert.equal(response.statusCode, 206)
+    t.assert.equal(response.payload, 'hello')
+  })
+
+  test('it should not call `onUnsupportedEncoding()` on `x-no-compression` header when using `reply.compress()`', async (t) => {
+    t.plan(2)
+
+    const fastify = Fastify()
+    await fastify.register(compressPlugin, {
+      global: false,
+      onUnsupportedEncoding: (encoding, _request, reply) => {
+        reply.code(406)
+        return JSON.stringify({ hello: encoding })
+      }
+    })
+
+    fastify.get('/', (_request, reply) => {
+      reply
+        .header('Content-Type', 'text/plain')
+        .compress('hello')
+    })
+
+    const response = await fastify.inject({
+      url: '/',
+      method: 'GET',
+      headers: {
+        'accept-encoding': 'gzip',
+        'x-no-compression': 'true'
+      }
+    })
+    t.assert.equal(response.statusCode, 200)
+    t.assert.equal(response.payload, 'hello')
+  })
+
+  test('it should not call `onUnsupportedEncoding()` on a non-compressible content type when using `reply.compress()`', async (t) => {
+    t.plan(2)
+
+    const fastify = Fastify()
+    await fastify.register(compressPlugin, {
+      global: false,
+      onUnsupportedEncoding: (encoding, _request, reply) => {
+        reply.code(406)
+        return JSON.stringify({ hello: encoding })
+      }
+    })
+
+    fastify.get('/', (_request, reply) => {
+      reply
+        .header('Content-Type', 'image/png')
+        .compress('hello')
     })
 
     const response = await fastify.inject({
