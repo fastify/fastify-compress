@@ -366,7 +366,7 @@ The check reads a signature, not the actual contents, so an uncompressed payload
 Leave it on if the application ever serves payloads that are already gzip or deflate compressed: with the check off those are compressed a second time, and a client that decodes one layer gets the compressed bytes rather than the original.
 
 ### Customize encoding priority
-By default, `@fastify/compress` prioritizes compression as described [here](#usage). Change this by passing an array of compression tokens to the `encodings` option:
+By default, `@fastify/compress` prioritizes compression as described [here](#usage---compress-replies). Change this by passing an array of compression tokens to the `encodings` option:
 
 ```js
 await fastify.register(
@@ -482,7 +482,7 @@ fastify.get('/custom-route', {
 
 ### requestEncodings
 
-By default, `@fastify/compress` accepts all encodings specified [here](#usage). Change this by passing an array of compression tokens to the `requestEncodings` option:
+By default, `@fastify/compress` accepts all encodings specified [here](#usage---decompress-request-payloads). Change this by passing an array of compression tokens to the `requestEncodings` option:
 
 ```js
 await fastify.register(
