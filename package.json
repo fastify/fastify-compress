@@ -1,6 +1,6 @@
 {
   "name": "@fastify/compress",
-  "version": "9.4.1",
+  "version": "9.4.2",
   "description": "Fastify compression utils",
   "main": "index.js",
   "type": "commonjs",
