@@ -65,8 +65,11 @@ function fastifyCompress (fastify, opts, next) {
     // Manage compression options
     if (routeOptions.compress !== undefined) {
       if (typeof routeOptions.compress === 'object') {
-        const mergedCompressParams = Object.assign(
-          {}, globalCompressParams, processCompressParams(routeOptions.compress)
+        // Merge the raw options before processing them: merging the processed
+        // params instead would let the defaults that processCompressParams()
+        // fills in for options the route did not set override the global ones
+        const mergedCompressParams = processCompressParams(
+          Object.assign({}, opts, routeOptions.compress)
         )
 
         // if the current endpoint has a custom compress configuration ...
@@ -90,8 +93,9 @@ function fastifyCompress (fastify, opts, next) {
     if (routeOptions.decompress !== undefined) {
       if (typeof routeOptions.decompress === 'object') {
         // if the current endpoint has a custom compress configuration ...
-        const mergedDecompressParams = Object.assign(
-          {}, globalDecompressParams, processDecompressParams(routeOptions.decompress)
+        // Raw options are merged before processing for the same reason as above
+        const mergedDecompressParams = processDecompressParams(
+          Object.assign({}, opts, routeOptions.decompress)
         )
 
         buildRouteDecompress(fastify, mergedDecompressParams, routeOptions)
@@ -142,6 +146,7 @@ function processCompressParams (opts) {
   }
 
   params.removeContentLengthHeader = typeof opts.removeContentLengthHeader === 'boolean' ? opts.removeContentLengthHeader : true
+  params.detectAlreadyCompressed = typeof opts.detectAlreadyCompressed === 'boolean' ? opts.detectAlreadyCompressed : true
   // The recommended defaults apply whatever the value of `global` is: with
   // `global: false` the compression still runs, just through `reply.compress()`,
   // and falling back to zlib's default quality of 11 there is needlessly slow.
@@ -257,7 +262,7 @@ function compressPayloadSync (params, reply, encoding, payload, payloadSize) {
   const buffer = Buffer.isBuffer(payload) ? payload : Buffer.from(payload)
 
   // Mirror `zipStream()` and pass already gzip or deflate compressed payloads through as is
-  if (isCompressed(buffer) !== 0) return buffer
+  if (params.detectAlreadyCompressed && isCompressed(buffer) !== 0) return buffer
 
   return compressSync(buffer)
 }
@@ -360,7 +365,10 @@ function buildRouteCompress (_fastify, params, routeOptions, decorateOnly) {
       return next(null, payload)
     }
 
-    let stream, encoding
+    let stream
+    // negotiate the encoding before the short-circuiting checks below so
+    // that `encoding` always reflects the client's `accept-encoding` header
+    const encoding = getEncodingHeader(params.encodings, req)
     const noCompress =
       // don't compress on x-no-compression header
       (req.headers['x-no-compression'] !== undefined) ||
@@ -370,7 +378,7 @@ function buildRouteCompress (_fastify, params, routeOptions, decorateOnly) {
       // don't compress if not one of the indicated compressible types
       (shouldCompress(reply.getHeader('Content-Type') || 'application/json', params.compressibleTypes) === false) ||
       // don't compress on missing or identity `accept-encoding` header
-      ((encoding = getEncodingHeader(params.encodings, req)) == null || encoding === 'identity')
+      (encoding == null || encoding === 'identity')
 
     if (encoding == null && params.onUnsupportedEncoding != null) {
       const encodingHeader = req.headers['accept-encoding']
@@ -436,7 +444,7 @@ function buildRouteCompress (_fastify, params, routeOptions, decorateOnly) {
       reply.removeHeader('content-length')
     }
 
-    stream = zipStream(params.compressStream, encoding, flushOnIdle)
+    stream = zipStream(params.compressStream, encoding, flushOnIdle, params.detectAlreadyCompressed)
     pipeline(payload, stream, onEnd.bind(reply))
     next(null, stream)
   }
@@ -527,14 +535,17 @@ function compress (params) {
       return this.send(payload)
     }
 
-    let stream, encoding
+    let stream
+    // negotiate the encoding before the short-circuiting checks below so
+    // that `encoding` always reflects the client's `accept-encoding` header
+    const encoding = getEncodingHeader(params.encodings, this.request)
     const noCompress =
       // don't compress on x-no-compression header
       (this.request.headers['x-no-compression'] !== undefined) ||
       // don't compress if not one of the indicated compressible types
       (shouldCompress(this.getHeader('Content-Type') || 'application/json', params.compressibleTypes) === false) ||
       // don't compress on missing or identity `accept-encoding` header
-      ((encoding = getEncodingHeader(params.encodings, this.request)) == null || encoding === 'identity')
+      (encoding == null || encoding === 'identity')
 
     if (encoding == null && params.onUnsupportedEncoding != null) {
       const encodingHeader = this.request.headers['accept-encoding']
@@ -605,7 +616,7 @@ function compress (params) {
       this.removeHeader('content-length')
     }
 
-    stream = zipStream(params.compressStream, encoding, flushOnIdle)
+    stream = zipStream(params.compressStream, encoding, flushOnIdle, params.detectAlreadyCompressed)
     pipeline(payload, stream, onEnd.bind(this))
     return this.send(stream)
   }
@@ -746,11 +757,13 @@ function maybeUnzip (payload, serialize) {
   return Readable.from(intoAsyncIterator(result))
 }
 
-function zipStream (deflate, encoding, flushOnIdle) {
+function zipStream (deflate, encoding, flushOnIdle, detectAlreadyCompressed) {
   return createPeekTransform(function (data) {
-    switch (isCompressed(data)) {
-      case 1: return new PassThrough()
-      case 2: return new PassThrough()
+    if (detectAlreadyCompressed) {
+      switch (isCompressed(data)) {
+        case 1: return new PassThrough()
+        case 2: return new PassThrough()
+      }
     }
     return deflate[encoding]()
   }, 10, flushOnIdle ? idleFlushKinds[encoding] : undefined)
