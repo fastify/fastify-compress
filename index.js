@@ -813,7 +813,7 @@ function createError (code, message, statusCode) {
 }
 
 module.exports = fp(fastifyCompress, {
-  fastify: '5.x',
+  fastify: '6.x',
   name: '@fastify/compress'
 })
 module.exports.default = fastifyCompress
