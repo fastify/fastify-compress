@@ -2866,6 +2866,56 @@ describe('`Accept-Encoding` request header values :', async () => {
     })
   }
 
+  test('should use the enabled encodings for `*` when `gzip` is not enabled', async (t) => {
+    t.plan(3)
+
+    const fastify = Fastify()
+    await fastify.register(compressPlugin, { threshold: 0, encodings: ['br'] })
+
+    const json = { hello: 'world' }
+    fastify.get('/', (_request, reply) => {
+      reply.send(json)
+    })
+
+    const response = await fastify.inject({
+      url: '/',
+      method: 'GET',
+      headers: {
+        'accept-encoding': '*'
+      }
+    })
+    const payload = zlib.brotliDecompressSync(response.rawPayload)
+    t.assert.equal(response.headers.vary, 'accept-encoding')
+    t.assert.equal(response.headers['content-encoding'], 'br')
+    t.assert.equal(payload.toString('utf-8'), JSON.stringify(json))
+  })
+
+  test('should use the enabled encodings for `*` with `reply.compress()` when `gzip` is not enabled', async (t) => {
+    t.plan(3)
+
+    const fastify = Fastify()
+    await fastify.register(compressPlugin, { global: false, encodings: ['br'] })
+
+    fastify.get('/', (_request, reply) => {
+      reply
+        .type('text/plain')
+        .compress(createReadStream('./package.json'))
+    })
+
+    const response = await fastify.inject({
+      url: '/',
+      method: 'GET',
+      headers: {
+        'accept-encoding': '*'
+      }
+    })
+    const file = readFileSync('./package.json', 'utf8')
+    const payload = zlib.brotliDecompressSync(response.rawPayload)
+    t.assert.equal(response.headers.vary, 'accept-encoding')
+    t.assert.equal(response.headers['content-encoding'], 'br')
+    t.assert.equal(payload.toString('utf-8'), file)
+  })
+
   test('should support quality syntax', async (t) => {
     t.plan(3)
 
