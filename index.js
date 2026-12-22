@@ -146,7 +146,6 @@ function processCompressParams (opts) {
   }
 
   params.removeContentLengthHeader = typeof opts.removeContentLengthHeader === 'boolean' ? opts.removeContentLengthHeader : true
-  params.detectAlreadyCompressed = typeof opts.detectAlreadyCompressed === 'boolean' ? opts.detectAlreadyCompressed : true
   // The recommended defaults apply whatever the value of `global` is: with
   // `global: false` the compression still runs, just through `reply.compress()`,
   // and falling back to zlib's default quality of 11 there is needlessly slow.
@@ -259,13 +258,7 @@ function compressPayloadSync (params, reply, encoding, payload, payloadSize) {
   // that the plugin has been asked to keep can only be honoured by the stream path
   if (params.removeContentLengthHeader === false && reply.getHeader('content-length') !== undefined) return null
 
-  // A string is never an already compressed payload, see `canBeAlreadyCompressed()`
-  if (typeof payload === 'string') return compressSync(Buffer.from(payload))
-
-  // Mirror `zipStream()` and pass already gzip or deflate compressed payloads through as is
-  if (params.detectAlreadyCompressed && isCompressed(payload) !== 0) return payload
-
-  return compressSync(payload)
+  return compressSync(Buffer.isBuffer(payload) ? payload : Buffer.from(payload))
 }
 
 function processDecompressParams (opts) {
@@ -404,7 +397,6 @@ function buildRouteCompress (_fastify, params, routeOptions, decorateOnly) {
     // Only payloads that already are streams are flushed when idle: buffered ones are
     // written in one go and gain nothing from it
     let flushOnIdle = params.flushOnIdle
-    let detectAlreadyCompressed = params.detectAlreadyCompressed
     if (typeof payload.pipe !== 'function') {
       if (isWebReadableStream(payload)) {
         if (isBelowThreshold(params, reply)) {
@@ -434,7 +426,6 @@ function buildRouteCompress (_fastify, params, routeOptions, decorateOnly) {
           return next(null, compressedPayload)
         }
 
-        detectAlreadyCompressed = canBeAlreadyCompressed(params, payload)
         payload = Readable.from(intoAsyncIterator(payload))
       }
     } else if (isBelowThreshold(params, reply)) {
@@ -447,7 +438,7 @@ function buildRouteCompress (_fastify, params, routeOptions, decorateOnly) {
       reply.removeHeader('content-length')
     }
 
-    stream = zipStream(params.compressStream, encoding, flushOnIdle, detectAlreadyCompressed)
+    stream = zipStream(params.compressStream, encoding, flushOnIdle)
     pipeline(payload, stream, onEnd.bind(reply))
     next(null, stream)
   }
@@ -532,6 +523,12 @@ function compress (params) {
       payload = unwrapFetchResponse(this, payload)
     }
 
+    const responseEncoding = this.getHeader('Content-Encoding')
+    if (responseEncoding && responseEncoding !== 'identity') {
+      // response is already compressed
+      return this.send(payload)
+    }
+
     // `Cache-Control: no-transform` forbids intermediaries from altering the payload, so
     // when acting as one it is sent as is
     if (params.respectNoTransform && hasNoTransformDirective(this.getHeader('Cache-Control'))) {
@@ -575,7 +572,6 @@ function compress (params) {
     // Only payloads that already are streams are flushed when idle: buffered ones are
     // written in one go and gain nothing from it
     let flushOnIdle = params.flushOnIdle
-    let detectAlreadyCompressed = params.detectAlreadyCompressed
     if (typeof payload.pipe !== 'function') {
       if (isWebReadableStream(payload)) {
         payload = webStreamToNodeReadable(payload)
@@ -611,7 +607,6 @@ function compress (params) {
         return this.send(compressedPayload)
       }
 
-      detectAlreadyCompressed = canBeAlreadyCompressed(params, payload)
       payload = Readable.from(intoAsyncIterator(payload))
     }
 
@@ -621,7 +616,7 @@ function compress (params) {
       this.removeHeader('content-length')
     }
 
-    stream = zipStream(params.compressStream, encoding, flushOnIdle, detectAlreadyCompressed)
+    stream = zipStream(params.compressStream, encoding, flushOnIdle)
     pipeline(payload, stream, onEnd.bind(this))
     return this.send(stream)
   }
@@ -734,13 +729,6 @@ function shouldCompress (type, compressibleTypes) {
   return data.compressible === true
 }
 
-// The signatures `isCompressed()` looks for are two or three bytes wide, so text can match
-// them by accident: a payload starting with `80` or `x^` reads as deflate. A string is text,
-// and compressed bytes do not survive being turned into one, so strings are always compressed.
-function canBeAlreadyCompressed (params, payload) {
-  return params.detectAlreadyCompressed && typeof payload !== 'string'
-}
-
 function isCompressed (data) {
   if (isGzip(data)) return 1
   if (isDeflate(data)) return 2
@@ -769,16 +757,13 @@ function maybeUnzip (payload, serialize) {
   return Readable.from(intoAsyncIterator(result))
 }
 
-function zipStream (deflate, encoding, flushOnIdle, detectAlreadyCompressed) {
-  return createPeekTransform(function (data) {
-    if (detectAlreadyCompressed) {
-      switch (isCompressed(data)) {
-        case 1: return new PassThrough()
-        case 2: return new PassThrough()
-      }
-    }
+// The payload is compressed whatever it holds: one that already is compressed has to say so
+// with a `Content-Encoding` header, which keeps it from getting here in the first place.
+// Nothing is peeked, the transform is only there to flush the compressor on idle.
+function zipStream (deflate, encoding, flushOnIdle) {
+  return createPeekTransform(function () {
     return deflate[encoding]()
-  }, 10, flushOnIdle ? idleFlushKinds[encoding] : undefined)
+  }, 0, flushOnIdle ? idleFlushKinds[encoding] : undefined)
 }
 
 function unzipStream (inflate, maxRecursion) {

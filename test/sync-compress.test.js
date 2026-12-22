@@ -2,7 +2,6 @@
 
 const { describe, test } = require('node:test')
 const { createReadStream } = require('node:fs')
-const { randomBytes } = require('node:crypto')
 const zlib = require('node:zlib')
 const Fastify = require('fastify')
 const compressPlugin = require('../index')
@@ -19,9 +18,6 @@ const syncThreshold = 32768
 
 const smallPayload = buildPayload(4096)
 const largePayload = buildPayload(200 * 1024)
-// incompressible, so that the already compressed payloads built from it stay
-// comfortably above `threshold` and below the pinned `syncThreshold`
-const incompressiblePayload = randomBytes(4096)
 
 describe('When a buffered payload fits within `syncThreshold`, it should be compressed synchronously :', async () => {
   test('using gzip', async (t) => {
@@ -618,73 +614,6 @@ describe('It should use a synchronous method provided by a custom `zlib` :', asy
     t.assert.equal(usedCustom, true)
     t.assert.equal(response.headers['content-encoding'], 'gzip')
     t.assert.equal(zlib.gunzipSync(response.rawPayload).toString('utf-8'), smallPayload)
-  })
-})
-
-describe('It should pass already compressed payloads through untouched :', async () => {
-  test('when the payload is already gzipped', async (t) => {
-    t.plan(3)
-
-    const gzipped = zlib.gzipSync(incompressiblePayload)
-
-    const fastify = Fastify()
-    await fastify.register(compressPlugin, { global: true, syncThreshold })
-
-    fastify.get('/', (_request, reply) => {
-      reply.type('application/octet-stream').send(gzipped)
-    })
-
-    const response = await fastify.inject({
-      url: '/',
-      method: 'GET',
-      headers: { 'accept-encoding': 'gzip' }
-    })
-    t.assert.equal(response.headers['content-encoding'], 'gzip')
-    t.assert.deepEqual(response.rawPayload, gzipped)
-    t.assert.deepEqual(zlib.gunzipSync(response.rawPayload), incompressiblePayload)
-  })
-
-  test('when the payload is already deflated', async (t) => {
-    t.plan(3)
-
-    const deflated = zlib.deflateSync(incompressiblePayload)
-
-    const fastify = Fastify()
-    await fastify.register(compressPlugin, { global: true, syncThreshold })
-
-    fastify.get('/', (_request, reply) => {
-      reply.type('application/octet-stream').send(deflated)
-    })
-
-    const response = await fastify.inject({
-      url: '/',
-      method: 'GET',
-      headers: { 'accept-encoding': 'deflate' }
-    })
-    t.assert.equal(response.headers['content-encoding'], 'deflate')
-    t.assert.deepEqual(response.rawPayload, deflated)
-    t.assert.deepEqual(zlib.inflateSync(response.rawPayload), incompressiblePayload)
-  })
-
-  test('when the payload is already gzipped using `reply.compress()`', async (t) => {
-    t.plan(2)
-
-    const gzipped = zlib.gzipSync(incompressiblePayload)
-
-    const fastify = Fastify()
-    await fastify.register(compressPlugin, { global: false, syncThreshold })
-
-    fastify.get('/', (_request, reply) => {
-      reply.type('application/octet-stream').compress(gzipped)
-    })
-
-    const response = await fastify.inject({
-      url: '/',
-      method: 'GET',
-      headers: { 'accept-encoding': 'gzip' }
-    })
-    t.assert.equal(response.headers['content-encoding'], 'gzip')
-    t.assert.deepEqual(response.rawPayload, gzipped)
   })
 })
 
