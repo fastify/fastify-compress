@@ -364,6 +364,8 @@ await fastify.register(
 
 The check reads a signature, not the actual contents, so an uncompressed payload whose leading bytes happen to match is passed through while the response still carries the negotiated `Content-Encoding`, and the client fails to decode it. The deflate signature is two bytes wide and 66 of the 65536 possible pairs match it, so roughly 1 in 993 payloads of arbitrary bytes — binary formats, encrypted blobs, random identifiers — trips this. Turning the check off removes that failure mode.
 
+The check only applies to `Buffer` and stream payloads. A string is always compressed, since it cannot hold an already-compressed body.
+
 Leave it on if the application ever serves payloads that are already gzip or deflate compressed: with the check off those are compressed a second time, and a client that decodes one layer gets the compressed bytes rather than the original.
 
 ### Customize encoding priority
