@@ -184,3 +184,71 @@ describe('A genuinely compressed payload is still passed through by default :', 
     t.assert.deepEqual(response.rawPayload, genuinelyCompressedPayload)
   })
 })
+
+// https://github.com/fastify/fastify-compress/issues/347
+describe('A string payload is always compressed, even when it reads as already compressed :', async () => {
+  // `80` are the bytes 0x38 0x30, a valid RFC1950 header as far as `isDeflate()` can tell
+  const stringPayload = '80' + 'the quick brown fox jumps over the lazy dog '.repeat(94)
+
+  for (const [path, pathSyncThreshold] of [['buffered', syncThreshold], ['streaming', 0]]) {
+    test(`on the ${path} path of the onSend hook`, async (t) => {
+      t.plan(2)
+
+      const fastify = Fastify()
+      await fastify.register(compressPlugin, { global: true, syncThreshold: pathSyncThreshold })
+
+      fastify.get('/', (_request, reply) => {
+        reply.type('text/plain').send(stringPayload)
+      })
+
+      const response = await fastify.inject({
+        url: '/',
+        method: 'GET',
+        headers: { 'accept-encoding': 'gzip' }
+      })
+
+      t.assert.equal(response.headers['content-encoding'], 'gzip')
+      t.assert.equal(zlib.gunzipSync(response.rawPayload).toString(), stringPayload)
+    })
+
+    test(`on the ${path} path of reply.compress()`, async (t) => {
+      t.plan(2)
+
+      const fastify = Fastify()
+      await fastify.register(compressPlugin, { global: false, syncThreshold: pathSyncThreshold })
+
+      fastify.get('/', (_request, reply) => {
+        reply.type('text/plain').compress(stringPayload)
+      })
+
+      const response = await fastify.inject({
+        url: '/',
+        method: 'GET',
+        headers: { 'accept-encoding': 'gzip' }
+      })
+
+      t.assert.equal(response.headers['content-encoding'], 'gzip')
+      t.assert.equal(zlib.gunzipSync(response.rawPayload).toString(), stringPayload)
+    })
+  }
+
+  test('while the same bytes sent as a Buffer are still passed through', async (t) => {
+    t.plan(2)
+
+    const fastify = Fastify()
+    await fastify.register(compressPlugin, { global: true, syncThreshold })
+
+    fastify.get('/', (_request, reply) => {
+      reply.type('text/plain').send(Buffer.from(stringPayload))
+    })
+
+    const response = await fastify.inject({
+      url: '/',
+      method: 'GET',
+      headers: { 'accept-encoding': 'gzip' }
+    })
+
+    t.assert.equal(response.headers['content-encoding'], 'gzip')
+    t.assert.equal(response.rawPayload.toString(), stringPayload)
+  })
+})
