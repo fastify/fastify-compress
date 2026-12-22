@@ -267,8 +267,7 @@ available, i.e. on the turn of the event loop that follows a burst of chunks. Th
 burst are flushed together, and a stream that ends right after a burst is not flushed on its own, so
 the compression ratio of fast streams is barely affected. The flushes used (`Z_SYNC_FLUSH` for `gzip`
 and `deflate`, `BROTLI_OPERATION_FLUSH` for `br` and `ZSTD_e_flush` for `zstd`) do not reset the
-compression state. Note that the first 10 bytes of a stream are always held until they are all
-available, to detect payloads that are already compressed.
+compression state.
 
 The option only applies to stream payloads, including [web `ReadableStream`s](#supported-payload-types)
 and fetch `Response`s: buffered payloads are compressed in one go. Compression streams of a custom
@@ -352,19 +351,23 @@ fastify.get('/file', (req, reply) =>
   reply.send(fs.createReadStream('./file.gz')))
 ```
 
-### detectAlreadyCompressed
-By default, `@fastify/compress` inspects the first bytes of a payload and skips compressing it when they carry a gzip or deflate signature, so an already-compressed body is passed through instead of being compressed twice. Set `detectAlreadyCompressed` to `false` to skip that check and always compress.
+### Sending payloads that are already compressed
+`@fastify/compress` does not look into a payload to tell whether it already is compressed. A reply that carries a `Content-Encoding` header other than `identity` is sent as is, both by the global hook and by `reply.compress()`; any other reply is compressed.
+
+Declare the encoding of a pre-compressed payload so that it is left alone:
 
 ```js
-await fastify.register(
-  import('@fastify/compress'),
-  { detectAlreadyCompressed: false }
-)
+fastify.get('/data', (req, reply) => {
+  reply
+    .type('application/json')
+    .header('Content-Encoding', 'gzip')
+    .send(fs.createReadStream('./data.json.gz'))
+})
 ```
 
-The check reads a signature, not the actual contents, so an uncompressed payload whose leading bytes happen to match is passed through while the response still carries the negotiated `Content-Encoding`, and the client fails to decode it. The deflate signature is two bytes wide and 66 of the 65536 possible pairs match it, so roughly 1 in 993 payloads of arbitrary bytes — binary formats, encrypted blobs, random identifiers — trips this. Turning the check off removes that failure mode.
+Without the header the payload is compressed a second time, and the client, decoding the one encoding it is told about, gets the compressed bytes. That is the expected result for a file meant to be downloaded compressed, like an archive.
 
-Leave it on if the application ever serves payloads that are already gzip or deflate compressed: with the check off those are compressed a second time, and a client that decodes one layer gets the compressed bytes rather than the original.
+Earlier versions skipped payloads starting with a gzip or deflate signature, with or without the header. That check also matched uncompressed payloads that happened to start with the same bytes, like a text beginning with `80`, and sent them with a `Content-Encoding` they did not have. It has been removed, along with the `detectAlreadyCompressed` option that turned it off.
 
 ### Customize encoding priority
 By default, `@fastify/compress` prioritizes compression as described [here](#usage---compress-replies). Change this by passing an array of compression tokens to the `encodings` option:

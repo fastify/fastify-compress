@@ -1680,62 +1680,6 @@ describe('It should not compress :', async () => {
 })
 
 describe('It should not double-compress :', async () => {
-  test('when using `reply.compress()` to send an already deflated Stream', async (t) => {
-    t.plan(3)
-
-    const fastify = Fastify()
-    await fastify.register(compressPlugin, { global: true })
-
-    fastify.get('/', (_request, reply) => {
-      reply
-        .type('text/plain')
-        .compress(
-          createReadStream('./package.json').pipe(zlib.createDeflate())
-        )
-    })
-
-    const response = await fastify.inject({
-      url: '/',
-      method: 'GET',
-      headers: {
-        'accept-encoding': 'deflate'
-      }
-    })
-    const file = readFileSync('./package.json', 'utf8')
-    const payload = zlib.inflateSync(response.rawPayload)
-    t.assert.equal(response.headers.vary, 'accept-encoding')
-    t.assert.equal(response.headers['content-encoding'], 'deflate')
-    t.assert.equal(payload.toString('utf-8'), file)
-  })
-
-  test('when using `reply.compress()` to send an already gzipped Stream', async (t) => {
-    t.plan(3)
-
-    const fastify = Fastify()
-    await fastify.register(compressPlugin, { global: true })
-
-    fastify.get('/', (_request, reply) => {
-      reply
-        .type('text/plain')
-        .compress(
-          createReadStream('./package.json').pipe(zlib.createGzip())
-        )
-    })
-
-    const response = await fastify.inject({
-      url: '/',
-      method: 'GET',
-      headers: {
-        'accept-encoding': 'gzip'
-      }
-    })
-    const file = readFileSync('./package.json', 'utf8')
-    const payload = zlib.gunzipSync(response.rawPayload)
-    t.assert.equal(response.headers.vary, 'accept-encoding')
-    t.assert.equal(response.headers['content-encoding'], 'gzip')
-    t.assert.equal(payload.toString('utf-8'), file)
-  })
-
   test('when using `onSend` hook to send an already brotli compressed Stream', async (t) => {
     t.plan(4)
 
@@ -2767,7 +2711,7 @@ describe('`Accept-Encoding` request header values :', async () => {
       reply
         .type('text/plain')
         .compress(
-          createReadStream('./package.json').pipe(zlib.createDeflate())
+          createReadStream('./package.json')
         )
     })
 

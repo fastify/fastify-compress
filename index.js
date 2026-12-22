@@ -146,7 +146,6 @@ function processCompressParams (opts) {
   }
 
   params.removeContentLengthHeader = typeof opts.removeContentLengthHeader === 'boolean' ? opts.removeContentLengthHeader : true
-  params.detectAlreadyCompressed = typeof opts.detectAlreadyCompressed === 'boolean' ? opts.detectAlreadyCompressed : true
   // The recommended defaults apply whatever the value of `global` is: with
   // `global: false` the compression still runs, just through `reply.compress()`,
   // and falling back to zlib's default quality of 11 there is needlessly slow.
@@ -259,12 +258,7 @@ function compressPayloadSync (params, reply, encoding, payload, payloadSize) {
   // that the plugin has been asked to keep can only be honoured by the stream path
   if (params.removeContentLengthHeader === false && reply.getHeader('content-length') !== undefined) return null
 
-  const buffer = Buffer.isBuffer(payload) ? payload : Buffer.from(payload)
-
-  // Mirror `zipStream()` and pass already gzip or deflate compressed payloads through as is
-  if (params.detectAlreadyCompressed && isCompressed(buffer) !== 0) return buffer
-
-  return compressSync(buffer)
+  return compressSync(Buffer.isBuffer(payload) ? payload : Buffer.from(payload))
 }
 
 function processDecompressParams (opts) {
@@ -444,7 +438,7 @@ function buildRouteCompress (_fastify, params, routeOptions, decorateOnly) {
       reply.removeHeader('content-length')
     }
 
-    stream = zipStream(params.compressStream, encoding, flushOnIdle, params.detectAlreadyCompressed)
+    stream = zipStream(params.compressStream, encoding, flushOnIdle)
     pipeline(payload, stream, onEnd.bind(reply))
     next(null, stream)
   }
@@ -527,6 +521,12 @@ function compress (params) {
       }
 
       payload = unwrapFetchResponse(this, payload)
+    }
+
+    const responseEncoding = this.getHeader('Content-Encoding')
+    if (responseEncoding && responseEncoding !== 'identity') {
+      // response is already compressed
+      return this.send(payload)
     }
 
     // `Cache-Control: no-transform` forbids intermediaries from altering the payload, so
@@ -616,7 +616,7 @@ function compress (params) {
       this.removeHeader('content-length')
     }
 
-    stream = zipStream(params.compressStream, encoding, flushOnIdle, params.detectAlreadyCompressed)
+    stream = zipStream(params.compressStream, encoding, flushOnIdle)
     pipeline(payload, stream, onEnd.bind(this))
     return this.send(stream)
   }
@@ -757,16 +757,13 @@ function maybeUnzip (payload, serialize) {
   return Readable.from(intoAsyncIterator(result))
 }
 
-function zipStream (deflate, encoding, flushOnIdle, detectAlreadyCompressed) {
-  return createPeekTransform(function (data) {
-    if (detectAlreadyCompressed) {
-      switch (isCompressed(data)) {
-        case 1: return new PassThrough()
-        case 2: return new PassThrough()
-      }
-    }
+// The payload is compressed whatever it holds: one that already is compressed has to say so
+// with a `Content-Encoding` header, which keeps it from getting here in the first place.
+// Nothing is peeked, the transform is only there to flush the compressor on idle.
+function zipStream (deflate, encoding, flushOnIdle) {
+  return createPeekTransform(function () {
     return deflate[encoding]()
-  }, 10, flushOnIdle ? idleFlushKinds[encoding] : undefined)
+  }, 0, flushOnIdle ? idleFlushKinds[encoding] : undefined)
 }
 
 function unzipStream (inflate, maxRecursion) {
