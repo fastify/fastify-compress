@@ -293,3 +293,18 @@ describe('When a route defines partial `decompress` settings :', async () => {
     t.assert.equal(response.json().code, 'GLOBAL_INVALID')
   })
 })
+
+test('It should not modify a preParsing array shared between routes', async (t) => {
+  t.plan(1)
+
+  const fastify = Fastify()
+  await fastify.register(compressPlugin, { global: false })
+
+  const preParsing = [async (_request, _reply, payload) => payload]
+
+  fastify.post('/one', { preParsing, decompress: {} }, async () => 'one')
+  fastify.post('/two', { preParsing, decompress: {} }, async () => 'two')
+  await fastify.ready()
+
+  t.assert.equal(preParsing.length, 1)
+})
