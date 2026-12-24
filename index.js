@@ -396,6 +396,9 @@ function buildRouteCompress (_fastify, params, routeOptions, decorateOnly) {
         encoding === undefined
           ? reply.removeHeader('Content-Encoding')
           : reply.header('Content-Encoding', 'identity')
+        if (params.removeContentLengthHeader) {
+          reply.removeHeader('content-length')
+        }
         pipeline(stream, payload = unzipStream(params.uncompressStream), onEnd.bind(reply))
       }
       return next(null, payload)
@@ -567,6 +570,9 @@ function compress (params) {
         encoding === undefined
           ? this.removeHeader('Content-Encoding')
           : this.header('Content-Encoding', 'identity')
+        if (params.removeContentLengthHeader) {
+          this.removeHeader('content-length')
+        }
         pipeline(stream, payload = unzipStream(params.uncompressStream), onEnd.bind(this))
       }
       return this.send(payload)

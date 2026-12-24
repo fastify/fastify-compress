@@ -3519,6 +3519,122 @@ describe('It should uncompress data when `Accept-Encoding` request header is mis
   })
 })
 
+describe('When inflating a deflated payload with a preset `Content-Length` :', async () => {
+  // The preset length describes the compressed payload, so keeping it would
+  // frame the inflated body at the wrong length on a real socket.
+  test('using the `onSend` hook, it is removed by default', async (t) => {
+    t.plan(4)
+
+    const fastify = Fastify()
+    await fastify.register(compressPlugin, {
+      global: true,
+      inflateIfDeflated: true,
+      threshold: 0
+    })
+
+    const json = { hello: 'world' }
+    const compressed = zlib.deflateSync(JSON.stringify(json))
+    fastify.get('/', (_request, reply) => {
+      reply
+        .header('content-length', compressed.length)
+        .send(compressed)
+    })
+
+    const response = await fastify.inject({
+      url: '/',
+      method: 'GET'
+    })
+    t.assert.equal(response.statusCode, 200)
+    t.assert.ok(!response.headers['content-encoding'])
+    t.assert.ok(!response.headers['content-length'], 'no content length')
+    t.assert.deepEqual(JSON.parse('' + response.payload), json)
+  })
+
+  test('using the `onSend` hook, it is kept when `removeContentLengthHeader` is `false`', async (t) => {
+    t.plan(3)
+
+    const fastify = Fastify()
+    await fastify.register(compressPlugin, {
+      global: true,
+      inflateIfDeflated: true,
+      threshold: 0,
+      removeContentLengthHeader: false
+    })
+
+    const json = { hello: 'world' }
+    const compressed = zlib.deflateSync(JSON.stringify(json))
+    fastify.get('/', (_request, reply) => {
+      reply
+        .header('content-length', compressed.length)
+        .send(compressed)
+    })
+
+    const response = await fastify.inject({
+      url: '/',
+      method: 'GET'
+    })
+    t.assert.equal(response.statusCode, 200)
+    t.assert.equal(response.headers['content-length'], '' + compressed.length)
+    t.assert.deepEqual(JSON.parse('' + response.payload), json)
+  })
+
+  test('using `reply.compress()`, it is removed by default', async (t) => {
+    t.plan(4)
+
+    const fastify = Fastify()
+    await fastify.register(compressPlugin, {
+      global: true,
+      inflateIfDeflated: true,
+      threshold: 0
+    })
+
+    const json = { hello: 'world' }
+    const compressed = zlib.deflateSync(JSON.stringify(json))
+    fastify.get('/', (_request, reply) => {
+      reply
+        .header('content-length', compressed.length)
+        .compress(compressed)
+    })
+
+    const response = await fastify.inject({
+      url: '/',
+      method: 'GET'
+    })
+    t.assert.equal(response.statusCode, 200)
+    t.assert.ok(!response.headers['content-encoding'])
+    t.assert.ok(!response.headers['content-length'], 'no content length')
+    t.assert.deepEqual(JSON.parse('' + response.payload), json)
+  })
+
+  test('using `reply.compress()`, it is kept when `removeContentLengthHeader` is `false`', async (t) => {
+    t.plan(3)
+
+    const fastify = Fastify()
+    await fastify.register(compressPlugin, {
+      global: true,
+      inflateIfDeflated: true,
+      threshold: 0,
+      removeContentLengthHeader: false
+    })
+
+    const json = { hello: 'world' }
+    const compressed = zlib.deflateSync(JSON.stringify(json))
+    fastify.get('/', (_request, reply) => {
+      reply
+        .header('content-length', compressed.length)
+        .compress(compressed)
+    })
+
+    const response = await fastify.inject({
+      url: '/',
+      method: 'GET'
+    })
+    t.assert.equal(response.statusCode, 200)
+    t.assert.equal(response.headers['content-length'], '' + compressed.length)
+    t.assert.deepEqual(JSON.parse('' + response.payload), json)
+  })
+})
+
 describe('When `onUnsupportedEncoding` is set and the `Accept-Encoding` request header value is an unsupported encoding', async () => {
   test('it should call the defined `onUnsupportedEncoding()` method', async (t) => {
     t.plan(3)
