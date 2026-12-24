@@ -466,3 +466,31 @@ describe('When a route defines partial `compress` settings :', async () => {
     equal(payload.toString('utf-8'), readFileSync('./package.json', 'utf8'))
   })
 })
+
+test('reply.compress should send the raw bytes of binary views and ArrayBuffers', async (t) => {
+  t.plan(12)
+  const bytes = Uint8Array.from({ length: 16 }, (_, i) => i + 1)
+  const inputs = {
+    uint8array: [bytes, Buffer.from(bytes)],
+    uint16array: [new Uint16Array(bytes.buffer, 2, 4), Buffer.from(bytes.subarray(2, 10))],
+    dataview: [new DataView(bytes.buffer, 4, 8), Buffer.from(bytes.subarray(4, 12))],
+    arraybuffer: [bytes.buffer, Buffer.from(bytes)]
+  }
+
+  const fastify = Fastify()
+  await fastify.register(compressPlugin, { global: true, threshold: 0 })
+  for (const [name, [input]] of Object.entries(inputs)) {
+    fastify.get(`/${name}`, (_req, reply) => {
+      reply.compress(input)
+    })
+  }
+
+  for (const [name, [, expected]] of Object.entries(inputs)) {
+    const res = await fastify.inject({ url: `/${name}`, method: 'GET', headers: { 'accept-encoding': 'gzip' } })
+    t.assert.equal(res.headers['content-encoding'], 'gzip', name)
+    t.assert.deepStrictEqual(zlib.gunzipSync(res.rawPayload), expected, name)
+
+    const identity = await fastify.inject({ url: `/${name}`, method: 'GET', headers: { 'accept-encoding': 'identity' } })
+    t.assert.deepStrictEqual(identity.rawPayload, expected, name)
+  }
+})

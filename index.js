@@ -532,6 +532,12 @@ function compress (params) {
       payload = unwrapFetchResponse(this, payload)
     }
 
+    if (ArrayBuffer.isView(payload) && !Buffer.isBuffer(payload)) {
+      payload = Buffer.from(payload.buffer, payload.byteOffset, payload.byteLength)
+    } else if (payload instanceof ArrayBuffer) {
+      payload = Buffer.from(payload)
+    }
+
     // `Cache-Control: no-transform` forbids intermediaries from altering the payload, so
     // when acting as one it is sent as is
     if (params.respectNoTransform && hasNoTransformDirective(this.getHeader('Cache-Control'))) {

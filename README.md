@@ -443,6 +443,7 @@ If the request header is missing, the plugin yields to the next hook.
 The plugin supports compressing the following payload types:
 
 - Strings and Buffers
+- TypedArrays, `DataView`s and `ArrayBuffer`s passed to `reply.compress()`
 - Node.js streams
 - Response objects (from the Fetch API)
 - ReadableStream objects (from the Web Streams API)
