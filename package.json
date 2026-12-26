@@ -18,7 +18,7 @@
     "fastify": "^6.0.0-alpha.6",
     "jsonstream": "^1.0.3",
     "neostandard": "^0.13.0",
-    "tstyche": "^7.1.0",
+    "tstyche": "^8.0.0",
     "typescript": "~6.0.2"
   },
   "scripts": {
@@ -26,7 +26,7 @@
     "lint:fix": "eslint --fix",
     "benchmark": "node benchmark/sync-compression.mjs",
     "test": "npm run test:unit && npm run test:typescript",
-    "test:typescript": "tstyche",
+    "test:typescript": "tstyche --target \">=6.0 <8.0\"",
     "test:unit": "node --test",
     "test:coverage": "c8 node --test && c8 report --reporter=html",
     "test:unit:verbose": "npm run test:unit -- -Rspec"
