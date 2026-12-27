@@ -3904,6 +3904,32 @@ describe('Range Responses', () => {
     t.assert.equal(response.headers['content-range'], 'bytes 0-4/12')
     t.assert.equal(response.body, 'hello')
   })
+
+  for (const [name, status] of [['206 Partial Content responses', 206], ['responses carrying a Content-Range header', 200]]) {
+    test(`reply.compress should not compress ${name}`, async (t) => {
+      t.plan(3)
+      const fastify = Fastify()
+      await fastify.register(compressPlugin, { global: false, threshold: 0 })
+
+      fastify.get('/partial', (request, reply) => {
+        reply
+          .status(status)
+          .header('Content-Type', 'text/plain')
+          .header('Content-Range', 'bytes 0-4/12')
+          .compress('hello')
+      })
+
+      const response = await fastify.inject({
+        url: '/partial',
+        method: 'GET',
+        headers: { 'accept-encoding': 'gzip' }
+      })
+
+      t.assert.equal(response.statusCode, status)
+      t.assert.equal(response.headers['content-encoding'], undefined)
+      t.assert.equal(response.body, 'hello')
+    })
+  }
 })
 
 describe('When a stream payload has a known `Content-Length` :', async () => {
