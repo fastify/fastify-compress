@@ -315,6 +315,13 @@ await fastify.register(
 )
 ```
 
+### `Vary` header
+`accept-encoding` is added to the `Vary` header of every response that the plugin compresses, and of every
+response that it would compress for another request. This way caches do not send an uncompressed response,
+stored for a client without `Accept-Encoding`, to clients that support compression.
+Responses that are never compressed, for example because of their `content-type` or
+[`threshold`](#threshold), are left as they are.
+
 ### Disable compression by header
 Response compression can be disabled by an `x-no-compression` header in the request.
 

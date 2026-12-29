@@ -975,7 +975,7 @@ describe('When `inflateIfDeflated` is `true` and `X-No-Compression` request head
       }
     })
     t.assert.equal(response.statusCode, 200)
-    t.assert.ok(!response.headers.vary)
+    t.assert.equal(response.headers.vary, 'accept-encoding')
     t.assert.ok(!response.headers['content-encoding'])
     t.assert.deepEqual(JSON.parse('' + response.payload), json)
   })
@@ -999,7 +999,7 @@ describe('When `inflateIfDeflated` is `true` and `X-No-Compression` request head
       }
     })
     t.assert.equal(response.statusCode, 200)
-    t.assert.ok(!response.headers.vary)
+    t.assert.equal(response.headers.vary, 'accept-encoding')
     t.assert.ok(!response.headers['content-encoding'])
     t.assert.deepEqual(JSON.parse('' + response.payload), json)
   })
@@ -1028,7 +1028,7 @@ test('it should not uncompress payloads using the zip algorithm', async (t) => {
     }
   })
   t.assert.equal(response.statusCode, 200)
-  t.assert.ok(!response.headers.vary)
+  t.assert.equal(response.headers.vary, 'accept-encoding')
   t.assert.ok(!response.headers['content-encoding'])
   t.assert.deepEqual(response.rawPayload, fileBuffer)
   t.assert.equal(response.payload, fileBuffer.toString('utf-8'))
@@ -1128,7 +1128,7 @@ describe('It should not compress :', async () => {
         }
       })
       t.assert.equal(response.statusCode, 200)
-      t.assert.ok(!response.headers.vary)
+      t.assert.equal(response.headers.vary, 'accept-encoding')
       t.assert.ok(!response.headers['content-encoding'])
       t.assert.deepEqual(JSON.parse(response.payload), json)
     })
@@ -1157,7 +1157,7 @@ describe('It should not compress :', async () => {
           'accept-encoding': 'identity'
         }
       })
-      t.assert.ok(!response.headers.vary)
+      t.assert.equal(response.headers.vary, 'accept-encoding')
       t.assert.ok(!response.headers['content-encoding'])
       t.assert.equal(response.payload, JSON.stringify(json))
     })
@@ -1257,7 +1257,7 @@ describe('It should not compress :', async () => {
         method: 'GET'
       })
       t.assert.equal(response.statusCode, 200)
-      t.assert.ok(!response.headers.vary)
+      t.assert.equal(response.headers.vary, 'accept-encoding')
       t.assert.ok(!response.headers['content-encoding'])
     })
 
@@ -1279,7 +1279,7 @@ describe('It should not compress :', async () => {
         }
       })
       const payload = JSON.parse(response.payload)
-      t.assert.ok(!response.headers.vary)
+      t.assert.equal(response.headers.vary, 'accept-encoding')
       t.assert.ok(!response.headers['content-encoding'])
       t.assert.deepEqual({ hello: 'world' }, payload)
     })
@@ -1305,7 +1305,7 @@ describe('It should not compress :', async () => {
       })
       const file = readFileSync('./package.json', 'utf8')
       t.assert.equal(response.statusCode, 200)
-      t.assert.ok(!response.headers.vary)
+      t.assert.equal(response.headers.vary, 'accept-encoding')
       t.assert.equal(response.payload, file)
     })
 
@@ -1330,7 +1330,7 @@ describe('It should not compress :', async () => {
       })
       const file = readFileSync('./package.json', 'utf8')
       t.assert.equal(response.statusCode, 200)
-      t.assert.ok(!response.headers.vary)
+      t.assert.equal(response.headers.vary, 'accept-encoding')
       t.assert.equal(response.payload, file)
     })
 
@@ -1352,7 +1352,7 @@ describe('It should not compress :', async () => {
         }
       })
       const payload = JSON.parse(response.payload)
-      t.assert.ok(!response.headers.vary)
+      t.assert.equal(response.headers.vary, 'accept-encoding')
       t.assert.ok(!response.headers['content-encoding'])
       t.assert.deepEqual({ hello: 'world' }, payload)
     })
@@ -1450,7 +1450,7 @@ describe('It should not compress :', async () => {
         }
       })
       t.assert.equal(response.statusCode, 200)
-      t.assert.ok(!response.headers.vary)
+      t.assert.equal(response.headers.vary, 'accept-encoding')
       t.assert.ok(!response.headers['content-encoding'])
       t.assert.deepEqual(JSON.parse(response.payload), json)
     })
@@ -1479,7 +1479,7 @@ describe('It should not compress :', async () => {
           'accept-encoding': 'identity'
         }
       })
-      t.assert.ok(!response.headers.vary)
+      t.assert.equal(response.headers.vary, 'accept-encoding')
       t.assert.ok(!response.headers['content-encoding'])
       t.assert.equal(response.payload, JSON.stringify(json))
     })
@@ -1579,7 +1579,7 @@ describe('It should not compress :', async () => {
         method: 'GET'
       })
       t.assert.equal(response.statusCode, 200)
-      t.assert.ok(!response.headers.vary)
+      t.assert.equal(response.headers.vary, 'accept-encoding')
       t.assert.ok(!response.headers['content-encoding'])
     })
 
@@ -1601,7 +1601,7 @@ describe('It should not compress :', async () => {
         }
       })
       const payload = JSON.parse(response.payload)
-      t.assert.ok(!response.headers.vary)
+      t.assert.equal(response.headers.vary, 'accept-encoding')
       t.assert.ok(!response.headers['content-encoding'])
       t.assert.deepEqual({ hello: 'world' }, payload)
     })
@@ -1650,7 +1650,7 @@ describe('It should not compress :', async () => {
       })
       const file = readFileSync('./package.json', 'utf8')
       t.assert.equal(response.statusCode, 200)
-      t.assert.ok(!response.headers.vary)
+      t.assert.equal(response.headers.vary, 'accept-encoding')
       t.assert.equal(response.payload, file)
     })
 
@@ -1672,7 +1672,7 @@ describe('It should not compress :', async () => {
         }
       })
       const payload = JSON.parse(response.payload)
-      t.assert.ok(!response.headers.vary)
+      t.assert.equal(response.headers.vary, 'accept-encoding')
       t.assert.ok(!response.headers['content-encoding'])
       t.assert.deepEqual({ hello: 'world' }, payload)
     })
@@ -1853,7 +1853,7 @@ describe('It should not compress Stream data and add a `Content-Encoding` reply 
       })
       const file = readFileSync('./package.json', 'utf8')
       t.assert.equal(response.statusCode, 200)
-      t.assert.ok(!response.headers.vary)
+      t.assert.equal(response.headers.vary, 'accept-encoding')
       t.assert.equal(response.headers['content-encoding'], 'identity')
       t.assert.equal(file, response.payload)
     })
@@ -1882,7 +1882,7 @@ describe('It should not compress Stream data and add a `Content-Encoding` reply 
       })
       const file = readFileSync('./package.json', 'utf-8')
       t.assert.equal(response.statusCode, 200)
-      t.assert.ok(!response.headers.vary)
+      t.assert.equal(response.headers.vary, 'accept-encoding')
       t.assert.equal(response.headers['content-encoding'], 'identity')
       t.assert.deepEqual(response.payload, file)
     })
@@ -1910,7 +1910,7 @@ describe('It should not compress Stream data and add a `Content-Encoding` reply 
       })
       const file = readFileSync('./package.json', 'utf8')
       t.assert.equal(response.statusCode, 200)
-      t.assert.ok(!response.headers.vary)
+      t.assert.equal(response.headers.vary, 'accept-encoding')
       t.assert.equal(response.headers['content-encoding'], 'identity')
       t.assert.equal(file, response.payload)
     })
@@ -1939,7 +1939,7 @@ describe('It should not compress Stream data and add a `Content-Encoding` reply 
       })
       const file = readFileSync('./package.json', 'utf-8')
       t.assert.equal(response.statusCode, 200)
-      t.assert.ok(!response.headers.vary)
+      t.assert.equal(response.headers.vary, 'accept-encoding')
       t.assert.equal(response.headers['content-encoding'], 'identity')
       t.assert.deepEqual(response.payload, file)
     })
@@ -1975,7 +1975,7 @@ test('It should return a serialized payload when `inflateIfDeflated` is `true` a
     }
   })
   t.assert.equal(one.statusCode, 200)
-  t.assert.ok(!one.headers.vary)
+  t.assert.equal(one.headers.vary, 'accept-encoding')
   t.assert.ok(!one.headers['content-encoding'])
   t.assert.deepEqual(JSON.parse(one.payload), json)
 
@@ -1987,7 +1987,7 @@ test('It should return a serialized payload when `inflateIfDeflated` is `true` a
     }
   })
   t.assert.equal(two.statusCode, 200)
-  t.assert.ok(!two.headers.vary)
+  t.assert.equal(two.headers.vary, 'accept-encoding')
   t.assert.ok(!two.headers['content-encoding'])
   t.assert.equal(two.payload, compressedBufferPayload.toString())
 })
@@ -2185,7 +2185,7 @@ describe('It should remove `Content-Length` header :', async () => {
     })
     const file = readFileSync('./package.json', 'utf8')
     t.assert.equal(response.statusCode, 200)
-    t.assert.ok(!response.headers.vary)
+    t.assert.equal(response.headers.vary, 'accept-encoding')
     t.assert.ok(!response.headers['content-length'], 'no content length')
     t.assert.equal(file, response.payload)
   })
@@ -2245,7 +2245,7 @@ describe('It should remove `Content-Length` header :', async () => {
     })
     const file = readFileSync('./package.json', 'utf8')
     t.assert.equal(response.statusCode, 200)
-    t.assert.ok(!response.headers.vary)
+    t.assert.equal(response.headers.vary, 'accept-encoding')
     t.assert.ok(!response.headers['content-length'], 'no content length')
     t.assert.equal(file, response.payload)
   })
@@ -3352,7 +3352,7 @@ describe('It should uncompress data when `Accept-Encoding` request header is mis
       method: 'GET'
     })
     t.assert.equal(response.statusCode, 200)
-    t.assert.ok(!response.headers.vary)
+    t.assert.equal(response.headers.vary, 'accept-encoding')
     t.assert.ok(!response.headers['content-encoding'])
     t.assert.deepEqual(JSON.parse('' + response.payload), json)
   })
@@ -3378,7 +3378,7 @@ describe('It should uncompress data when `Accept-Encoding` request header is mis
       method: 'GET'
     })
     t.assert.equal(response.statusCode, 200)
-    t.assert.ok(!response.headers.vary)
+    t.assert.equal(response.headers.vary, 'accept-encoding')
     t.assert.ok(!response.headers['content-encoding'])
     t.assert.deepEqual(JSON.parse('' + response.payload), json)
   })
@@ -3403,7 +3403,7 @@ describe('It should uncompress data when `Accept-Encoding` request header is mis
       method: 'GET'
     })
     t.assert.equal(response.statusCode, 200)
-    t.assert.ok(!response.headers.vary)
+    t.assert.equal(response.headers.vary, 'accept-encoding')
     t.assert.ok(!response.headers['content-encoding'])
     t.assert.deepEqual(JSON.parse('' + response.payload), json)
   })
@@ -3428,7 +3428,7 @@ describe('It should uncompress data when `Accept-Encoding` request header is mis
       method: 'GET'
     })
     t.assert.equal(response.statusCode, 200)
-    t.assert.ok(!response.headers.vary)
+    t.assert.equal(response.headers.vary, 'accept-encoding')
     t.assert.ok(!response.headers['content-encoding'])
     t.assert.deepEqual(JSON.parse('' + response.payload), json)
   })
@@ -3456,7 +3456,7 @@ describe('It should uncompress data when `Accept-Encoding` request header is mis
     })
     const file = readFileSync('./package.json', 'utf8')
     t.assert.equal(response.statusCode, 200)
-    t.assert.ok(!response.headers.vary)
+    t.assert.equal(response.headers.vary, 'accept-encoding')
     t.assert.ok(!response.headers['content-encoding'])
     t.assert.equal(response.rawPayload.toString('utf-8'), file)
   })
@@ -3484,7 +3484,7 @@ describe('It should uncompress data when `Accept-Encoding` request header is mis
     })
     const file = readFileSync('./package.json', 'utf8')
     t.assert.equal(response.statusCode, 200)
-    t.assert.ok(!response.headers.vary)
+    t.assert.equal(response.headers.vary, 'accept-encoding')
     t.assert.ok(!response.headers['content-encoding'])
     t.assert.equal(response.rawPayload.toString('utf-8'), file)
   })
@@ -3513,7 +3513,7 @@ describe('It should uncompress data when `Accept-Encoding` request header is mis
       method: 'GET'
     })
     t.assert.equal(response.statusCode, 200)
-    t.assert.ok(!response.headers.vary)
+    t.assert.equal(response.headers.vary, 'accept-encoding')
     t.assert.ok(!response.headers['content-encoding'])
     t.assert.deepEqual(JSON.parse('' + response.payload), json)
   })
@@ -3546,7 +3546,7 @@ describe('When `onUnsupportedEncoding` is set and the `Accept-Encoding` request 
       }
     })
     t.assert.equal(response.statusCode, 406)
-    t.assert.ok(!response.headers.vary)
+    t.assert.equal(response.headers.vary, 'accept-encoding')
     t.assert.deepEqual(JSON.parse(response.payload), { hello: 'hello' })
   })
 

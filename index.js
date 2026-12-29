@@ -370,16 +370,24 @@ function buildRouteCompress (_fastify, params, routeOptions, decorateOnly) {
     // negotiate the encoding before the short-circuiting checks below so
     // that `encoding` always reflects the client's `accept-encoding` header
     const encoding = getEncodingHeader(params.encodings, req)
+    const compressible =
+      // don't compress partial content: Content-Range describes unencoded byte offsets
+      (reply.statusCode !== 206) &&
+      (reply.getHeader('Content-Range') === undefined) &&
+      // don't compress if not one of the indicated compressible types
+      shouldCompress(reply.getHeader('Content-Type') || 'application/json', params.compressibleTypes)
     const noCompress =
+      !compressible ||
       // don't compress on x-no-compression header
       (req.headers['x-no-compression'] !== undefined) ||
-      // don't compress partial content: Content-Range describes unencoded byte offsets
-      (reply.statusCode === 206) ||
-      (reply.getHeader('Content-Range') !== undefined) ||
-      // don't compress if not one of the indicated compressible types
-      (shouldCompress(reply.getHeader('Content-Type') || 'application/json', params.compressibleTypes) === false) ||
       // don't compress on missing or identity `accept-encoding` header
       (encoding == null || encoding === 'identity')
+
+    // Only the request prevents the compression here. Another one would get this response
+    // compressed, so caches must not reuse the uncompressed one for it
+    if (noCompress && compressible && !isPayloadBelowThreshold(params, reply, payload)) {
+      setVaryHeader(reply)
+    }
 
     if (encoding == null && params.onUnsupportedEncoding != null) {
       const encodingHeader = req.headers['accept-encoding']
@@ -542,13 +550,20 @@ function compress (params) {
     // negotiate the encoding before the short-circuiting checks below so
     // that `encoding` always reflects the client's `accept-encoding` header
     const encoding = getEncodingHeader(params.encodings, this.request)
+    // don't compress if not one of the indicated compressible types
+    const compressible = shouldCompress(this.getHeader('Content-Type') || 'application/json', params.compressibleTypes)
     const noCompress =
+      !compressible ||
       // don't compress on x-no-compression header
       (this.request.headers['x-no-compression'] !== undefined) ||
-      // don't compress if not one of the indicated compressible types
-      (shouldCompress(this.getHeader('Content-Type') || 'application/json', params.compressibleTypes) === false) ||
       // don't compress on missing or identity `accept-encoding` header
       (encoding == null || encoding === 'identity')
+
+    // Only the request prevents the compression here. Another one would get this response
+    // compressed, so caches must not reuse the uncompressed one for it
+    if (noCompress && compressible && !isPayloadBelowThreshold(params, this, payload)) {
+      setVaryHeader(this)
+    }
 
     if (encoding == null && params.onUnsupportedEncoding != null) {
       const encodingHeader = this.request.headers['accept-encoding']
@@ -632,6 +647,14 @@ function compress (params) {
 // against `threshold`, like the one of buffered payloads.
 function isBelowThreshold (params, reply) {
   return Number(reply.getHeader('content-length')) < params.threshold
+}
+
+// Like the checks made when compressing, without reading streams or serializing objects:
+// their size is unknown, unless the reply declares it.
+function isPayloadBelowThreshold (params, reply, payload) {
+  return typeof payload === 'string' || ArrayBuffer.isView(payload)
+    ? Buffer.byteLength(payload) < params.threshold
+    : isBelowThreshold(params, reply)
 }
 
 function setVaryHeader (reply) {
