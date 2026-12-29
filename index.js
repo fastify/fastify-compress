@@ -320,7 +320,8 @@ function buildRouteCompress (_fastify, params, routeOptions, decorateOnly) {
   // In order to provide a compress method with the same parameter set as the route itself,
   // we decorate the reply at the start of the request
   if (Array.isArray(routeOptions.onRequest)) {
-    routeOptions.onRequest.push(onRequest)
+    // Do not modify the array, it can be shared between routes
+    routeOptions.onRequest = [...routeOptions.onRequest, onRequest]
   } else if (typeof routeOptions.onRequest === 'function') {
     routeOptions.onRequest = [routeOptions.onRequest, onRequest]
   } else {
@@ -338,7 +339,7 @@ function buildRouteCompress (_fastify, params, routeOptions, decorateOnly) {
   }
 
   if (Array.isArray(routeOptions.onSend)) {
-    routeOptions.onSend.push(onSend)
+    routeOptions.onSend = [...routeOptions.onSend, onSend]
   } else if (typeof routeOptions.onSend === 'function') {
     routeOptions.onSend = [routeOptions.onSend, onSend]
   } else {
@@ -456,7 +457,8 @@ function buildRouteCompress (_fastify, params, routeOptions, decorateOnly) {
 function buildRouteDecompress (_fastify, params, routeOptions) {
   // Add our decompress handler in the preParsing hook
   if (Array.isArray(routeOptions.preParsing)) {
-    routeOptions.preParsing.unshift(preParsing)
+    // Do not modify the array, it can be shared between routes
+    routeOptions.preParsing = [preParsing, ...routeOptions.preParsing]
   } else if (typeof routeOptions.preParsing === 'function') {
     routeOptions.preParsing = [preParsing, routeOptions.preParsing]
   } else {

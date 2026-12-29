@@ -466,3 +466,31 @@ describe('When a route defines partial `compress` settings :', async () => {
     equal(payload.toString('utf-8'), readFileSync('./package.json', 'utf8'))
   })
 })
+
+test('It should not compress other routes that share the same hook arrays', async (t) => {
+  t.plan(4)
+
+  const fastify = Fastify()
+  await fastify.register(compressPlugin, { global: false })
+
+  const onRequest = [async () => {}]
+  const onSend = [async (_request, _reply, payload) => payload]
+  const handler = async (_request, reply) => {
+    reply.type('text/plain')
+    return 'a'.repeat(100)
+  }
+
+  fastify.get('/compressed', { onRequest, onSend, compress: { threshold: 0 } }, handler)
+  fastify.get('/uncompressed', { onRequest, onSend, compress: false }, handler)
+
+  const headers = { 'accept-encoding': 'gzip' }
+
+  const compressed = await fastify.inject({ url: '/compressed', headers })
+  t.assert.equal(compressed.headers['content-encoding'], 'gzip')
+
+  const uncompressed = await fastify.inject({ url: '/uncompressed', headers })
+  t.assert.equal(uncompressed.headers['content-encoding'], undefined)
+
+  t.assert.equal(onRequest.length, 1)
+  t.assert.equal(onSend.length, 1)
+})
