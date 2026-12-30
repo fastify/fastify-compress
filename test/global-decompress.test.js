@@ -190,10 +190,15 @@ describe('It should not decompress :', async () => {
 
 describe('It should return an error :', async () => {
   test('when `Content-Encoding` request header value is not supported', async (t) => {
-    t.plan(2)
+    t.plan(3)
 
     const fastify = Fastify()
     await fastify.register(compressPlugin)
+
+    let errorName
+    fastify.addHook('onError', async (_request, _reply, error) => {
+      errorName = error.name
+    })
 
     fastify.post('/', (request, reply) => {
       reply.send(request.body.name)
@@ -209,6 +214,7 @@ describe('It should return an error :', async () => {
       payload: createPayload(zlib.createDeflate)
     })
     t.assert.equal(response.statusCode, 415)
+    t.assert.equal(errorName, 'FastifyError')
     t.assert.deepEqual(response.json(), {
       statusCode: 415,
       code: 'FST_CP_ERR_INVALID_CONTENT_ENCODING',
@@ -246,10 +252,15 @@ describe('It should return an error :', async () => {
   })
 
   test('when the compressed payload is invalid according to `Content-Encoding` request header value', async (t) => {
-    t.plan(2)
+    t.plan(3)
 
     const fastify = Fastify()
     await fastify.register(compressPlugin)
+
+    let errorName
+    fastify.addHook('onError', async (_request, _reply, error) => {
+      errorName = error.name
+    })
 
     fastify.post('/', (request, reply) => {
       reply.send(request.body.name)
@@ -265,6 +276,7 @@ describe('It should return an error :', async () => {
       payload: createPayload(zlib.createGzip)
     })
     t.assert.equal(response.statusCode, 400)
+    t.assert.equal(errorName, 'FastifyError')
     t.assert.deepEqual(response.json(), {
       statusCode: 400,
       code: 'FST_CP_ERR_INVALID_CONTENT',
