@@ -196,8 +196,9 @@ describe('It should return an error :', async () => {
     await fastify.register(compressPlugin)
 
     let errorName
-    fastify.addHook('onError', async (_request, _reply, error) => {
+    fastify.addHook('onError', (_request, _reply, error, done) => {
       errorName = error.name
+      done()
     })
 
     fastify.post('/', (request, reply) => {
@@ -258,8 +259,9 @@ describe('It should return an error :', async () => {
     await fastify.register(compressPlugin)
 
     let errorName
-    fastify.addHook('onError', async (_request, _reply, error) => {
+    fastify.addHook('onError', (_request, _reply, error, done) => {
       errorName = error.name
+      done()
     })
 
     fastify.post('/', (request, reply) => {
