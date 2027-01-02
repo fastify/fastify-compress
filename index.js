@@ -1,9 +1,9 @@
 'use strict'
 
 const zlib = require('node:zlib')
-const { inherits, format } = require('node:util')
 const { pipeline, compose, Readable, PassThrough } = require('node:stream')
 
+const createError = require('@fastify/error')
 const fp = require('fastify-plugin')
 const encodingNegotiator = require('@fastify/accept-negotiator')
 const mimedb = require('mime-db')
@@ -793,35 +793,6 @@ function unzipStream (inflate, maxRecursion) {
     }
     return new PassThrough()
   })
-}
-
-function createError (code, message, statusCode) {
-  code = code.toUpperCase()
-
-  function FastifyCompressError (a) {
-    Error.captureStackTrace(this, FastifyCompressError)
-    this.name = 'FastifyCompressError'
-    this.code = code
-
-    if (a) {
-      this.message = format(message, a)
-    } else {
-      this.message = message
-    }
-
-    this.statusCode = statusCode
-  }
-
-  FastifyCompressError.prototype[Symbol.toStringTag] = 'Error'
-
-  /* c8 ignore next 3 */
-  FastifyCompressError.prototype.toString = function () {
-    return `${this.name} [${this.code}]: ${this.message}`
-  }
-
-  inherits(FastifyCompressError, Error)
-
-  return FastifyCompressError
 }
 
 module.exports = fp(fastifyCompress, {
